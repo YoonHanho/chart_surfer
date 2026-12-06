@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>60초 차트 서퍼 | 60s Chart Surfer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="terminal-app">
+    <!-- Top HUD -->
+    <header class="hud" aria-label="게임 상태 표시줄">
+      <div class="hud-brand">
+        <span class="live-dot" id="liveDot"></span>
+        <div class="brand-text">
+          <h1 class="brand-title">60초 차트 서퍼</h1>
+          <span class="brand-sub">KRX · SURF/KRW REALTIME</span>
+        </div>
+      </div>
+
+      <div class="hud-metrics">
+        <div class="metric-card timer-card" id="timerCard">
+          <span class="metric-label">남은 시간</span>
+          <span class="metric-value mono" id="timerValue">60.0초</span>
+        </div>
+
+        <div class="metric-card">
+          <span class="metric-label">총 평가자산</span>
+          <span class="metric-value mono" id="equityValue">10,000,000원</span>
+        </div>
+
+        <div class="metric-card">
+          <span class="metric-label">현재 수익률</span>
+          <span class="metric-value mono neutral" id="returnValue">+0.00%</span>
+        </div>
+
+        <div class="metric-card best-card">
+          <span class="metric-label">최고 기록</span>
+          <span class="metric-value mono gold" id="bestValue">+0.00%</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button type="button" class="icon-btn" id="muteBtn" aria-label="효과음 음소거 토글" title="효과음 켜기/끄기 (M)">
+          <span class="mute-icon" id="muteIcon">🔊</span>
+          <span class="mute-text" id="muteText">음향 ON</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Chart Section -->
+    <main class="chart-panel">
+      <!-- Breaking News Banner -->
+      <div class="news-banner" id="newsBanner" role="status" aria-live="polite">
+        <span class="news-badge" id="newsBadge">MARKET</span>
+        <span class="news-text" id="newsText">실시간 시세 대기 중 · Space 또는 하단 버튼을 눌러 60초 트레이딩을 시작하세요.</span>
+        <div class="news-progress-wrap" id="newsProgressWrap">
+          <div class="news-progress-bar" id="newsProgressBar"></div>
+        </div>
+      </div>
+
+      <!-- Canvas Chart Wrapper -->
+      <div class="chart-stage" id="chartStage">
+        <canvas id="chartCanvas" aria-label="실시간 캔들차트"></canvas>
+
+        <!-- Position Info Floating HUD inside chart -->
+        <div class="position-chip hidden" id="positionChip">
+          <span class="chip-tag" id="chipTag">보유 중</span>
+          <span class="chip-sep">|</span>
+          <span class="chip-item">매수가 <strong class="mono gold" id="chipEntryPrice">-</strong></span>
+          <span class="chip-sep">|</span>
+          <span class="chip-item">평가손익 <strong class="mono" id="chipUnrealized">+0.00%</strong></span>
+        </div>
+
+        <!-- Live Webtoon Character Reaction Cam -->
+        <div class="char-cam hidden" id="charCam" aria-live="polite">
+          <div class="char-bubble hidden" id="charBubble"></div>
+          <div class="char-frame" id="charFrame">
+            <div class="char-avatar" id="charAvatar"></div>
+            <div class="char-meta">
+              <span class="char-name" id="charCamName">젠슨 황</span>
+              <span class="char-mood-tag" id="charMoodTag">관망 중</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Start Overlay -->
+        <div class="start-overlay" id="startOverlay">
+          <div class="start-box">
+            <div class="start-badge">ONE-BUTTON TRADING ARCADE</div>
+            <h2>60초 차트 서퍼</h2>
+            <p class="start-desc">
+              시드머니 <strong class="mono gold">10,000,000원</strong>으로 60초 동안 파도를 타세요.<br />
+              함께 차트를 탈 트레이더 캐릭터를 선택하세요!
+            </p>
+
+            <div class="char-select-grid" id="charSelectGrid" role="radiogroup" aria-label="트레이더 캐릭터 선택">
+              <!-- Populated by script.js with webtoon SVG portraits -->
+            </div>
+
+            <div class="start-rules">
+              <div class="rule-item">
+                <span class="dot up"></span>
+                <span>상승(양봉) / 수익</span>
+              </div>
+              <div class="rule-item">
+                <span class="dot down"></span>
+                <span>하락(음봉) / 손실</span>
+              </div>
+              <div class="rule-item">
+                <span class="dot gold"></span>
+                <span>내 매수가 기준선</span>
+              </div>
+            </div>
+            <button type="button" class="start-cta" id="startOverlayBtn">
+              트레이딩 시작 <span class="kbd">Space</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Controls -->
+    <footer class="control-panel">
+      <div class="control-row">
+        <div class="leverage-toggle" id="leverageToggle" role="group" aria-label="레버리지 배율 선택">
+          <button type="button" class="lev-btn active" id="lev1Btn" data-lev="1" aria-pressed="true">
+            <span class="lev-mult mono">1x</span>
+            <span class="lev-label">현물</span>
+          </button>
+          <button type="button" class="lev-btn lev-2x" id="lev2Btn" data-lev="2" aria-pressed="false">
+            <span class="lev-mult mono">2x</span>
+            <span class="lev-label">레버리지</span>
+          </button>
+        </div>
+
+        <button type="button" class="action-btn state-ready" id="actionBtn">
+          <span class="action-main" id="actionMainText">게임 시작 (START)</span>
+          <span class="action-sub mono" id="actionSubText">Space 키를 눌러 즉시 시작</span>
+        </button>
+      </div>
+
+      <div class="shortcut-bar">
+        <div class="shortcut-group">
+          <span class="shortcut-item"><kbd>Space</kbd> 매수·매도</span>
+          <span class="shortcut-divider">/</span>
+          <span class="shortcut-item"><kbd>L</kbd> 1배·2배 전환</span>
+          <span class="shortcut-divider">/</span>
+          <span class="shortcut-item"><kbd>R</kbd> 즉시 재시작</span>
+          <span class="shortcut-divider">/</span>
+          <span class="shortcut-item"><kbd>M</kbd> 음소거</span>
+        </div>
+        <div class="trade-mini-stats mono" id="miniStats">
+          매매 0회 · 승률 0.0%
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 60s Result Modal -->
+  <div class="modal-backdrop hidden" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="modal-tag">60초 장 마감 · TRADING REPORT</span>
+        <span class="new-record-badge hidden" id="newRecordBadge">🏆 NEW RECORD</span>
+      </div>
+
+      <div class="tier-section">
+        <div class="modal-char-avatar" id="modalCharAvatar"></div>
+        <div class="tier-badge" id="tierBadge">인덱스 수호자</div>
+        <h2 class="modal-title" id="modalTitle">수익률 정산 완료</h2>
+        <p class="tier-comment" id="tierComment">원금을 지켜낸 것만으로도 상위권의 자질입니다.</p>
+      </div>
+
+      <div class="result-grid">
+        <div class="result-box">
+          <span class="result-label">최종 평가자산</span>
+          <span class="result-value mono" id="resFinalEquity">10,000,000원</span>
+        </div>
+        <div class="result-box">
+          <span class="result-label">총 수익률</span>
+          <span class="result-value mono" id="resTotalReturn">+0.00%</span>
+        </div>
+        <div class="result-box">
+          <span class="result-label">총 매매 횟수</span>
+          <span class="result-value mono" id="resTradeCount">0회</span>
+        </div>
+        <div class="result-box">
+          <span class="result-label">승률</span>
+          <span class="result-value mono" id="resWinRate">0.0%</span>
+        </div>
+      </div>
+
+      <!-- 60s Trade Review Mini Chart -->
+      <div class="review-section">
+        <div class="review-header">
+          <span class="review-title">60초 매매 복기 차트</span>
+          <div class="review-legend">
+            <span class="legend-item"><i class="leg-dot buy"></i>매수(B)</span>
+            <span class="legend-item"><i class="leg-dot sell-up"></i>익절(S)</span>
+            <span class="legend-item"><i class="leg-dot sell-down"></i>손절(S)</span>
+          </div>
+        </div>
+        <div class="review-chart-wrap">
+          <canvas id="reviewChartCanvas" aria-label="60초 전체 매매 복기 미니 차트"></canvas>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="change-char-btn" id="changeCharBtn">
+          캐릭터 변경
+        </button>
+        <button type="button" class="retry-btn" id="retryBtn">
+          다시 도전하기 <span class="kbd">R</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
