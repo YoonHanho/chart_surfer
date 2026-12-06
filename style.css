@@ -42,6 +42,11 @@ body {
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
   user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  touch-action: manipulation;
 }
 
 .mono {
@@ -77,7 +82,7 @@ body {
   height: 100dvh;
   max-width: 1320px;
   margin: 0 auto;
-  padding: 12px 16px;
+  padding: 12px 16px max(12px, env(safe-area-inset-bottom));
   gap: 10px;
 }
 
@@ -197,6 +202,7 @@ body {
 .hud-actions {
   display: flex;
   align-items: center;
+  gap: 6px;
   flex-shrink: 0;
 }
 
@@ -235,6 +241,7 @@ body {
 
 /* ================= MAIN CHART PANEL ================= */
 .chart-panel {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -359,7 +366,7 @@ body {
 .chart-stage {
   position: relative;
   flex: 1;
-  min-height: 220px;
+  min-height: 160px;
   width: 100%;
   background: var(--bg-base);
 }
@@ -407,14 +414,14 @@ body {
 
 /* Start Overlay */
 .start-overlay {
-  position: absolute;
+  position: fixed;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(13, 17, 23, 0.72);
-  backdrop-filter: blur(4px);
-  z-index: 10;
+  background: rgba(13, 17, 23, 0.78);
+  backdrop-filter: blur(5px);
+  z-index: 90;
   padding: 16px;
 }
 
@@ -1284,7 +1291,8 @@ kbd {
 @media (max-width: 900px) {
   .hud {
     flex-wrap: wrap;
-    padding: 10px 12px;
+    padding: 8px 10px;
+    gap: 8px;
   }
 
   .hud-brand {
@@ -1294,60 +1302,227 @@ kbd {
   .hud-metrics {
     order: 3;
     flex-basis: 100%;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .metric-card {
+    padding: 5px 8px;
   }
 
   .metric-value {
-    font-size: 1rem;
+    font-size: 0.92rem;
   }
 }
 
-@media (max-width: 540px) {
+@media (max-width: 768px) {
   .terminal-app {
-    padding: 8px;
-    gap: 8px;
+    padding: 6px 8px max(8px, env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+
+  .brand-sub {
+    display: none;
+  }
+
+  .brand-title {
+    font-size: 0.92rem;
+  }
+
+  .icon-btn {
+    height: 32px;
+    padding: 0 9px;
+    font-size: 0.74rem;
   }
 
   .mute-text {
     display: none;
   }
 
-  .char-select-grid {
-    grid-template-columns: repeat(2, 1fr);
+  .hud-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .metric-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 9px;
+  }
+
+  .metric-label {
+    font-size: 0.68rem;
+    margin-bottom: 0;
+  }
+
+  .metric-value {
+    font-size: 0.88rem;
+  }
+
+  .news-banner {
+    height: 32px;
+    padding: 0 10px;
+    gap: 7px;
+  }
+
+  .news-badge {
+    font-size: 0.65rem;
+    padding: 2px 6px;
+  }
+
+  .news-text {
+    font-size: 0.76rem;
+  }
+
+  .position-chip {
+    top: 6px;
+    left: 6px;
+    padding: 3px 8px;
+    gap: 5px;
+    font-size: 0.7rem;
+  }
+
+  .chip-tag {
+    font-size: 0.66rem;
+  }
+
+  /* Dock character cam cleanly below chart on mobile so 0% of chart is covered */
+  .char-cam {
+    position: static;
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 6px 8px;
+    background: #12171F;
+    border-top: 1px solid var(--border);
+    pointer-events: auto;
+  }
+
+  .char-frame {
+    order: 1;
+    padding: 4px 8px 4px 4px;
+    gap: 8px;
+    border-radius: 10px;
+    box-shadow: none;
+    flex-shrink: 0;
   }
 
   .char-avatar {
-    width: 54px;
-    height: 54px;
+    width: 40px;
+    height: 40px;
+    border-radius: 7px;
+    border-width: 2px;
+  }
+
+  .char-meta {
+    min-width: 58px;
+    gap: 2px;
+  }
+
+  .char-name {
+    font-size: 0.76rem;
+  }
+
+  .char-mood-tag {
+    font-size: 0.64rem;
+    padding: 1px 6px;
+  }
+
+  .char-bubble {
+    order: 2;
+    flex: 1;
+    max-width: none;
+    padding: 5px 9px;
+    font-size: 0.74rem;
+    border-width: 2px;
+    border-radius: 9px;
+    box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.35);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .char-bubble::after {
+    display: none;
+  }
+
+  /* Compact bottom controls: side-by-side 1x/2x + big thumb button */
+  .control-panel {
+    padding: 8px 10px;
+    gap: 5px;
   }
 
   .control-row {
-    flex-direction: column;
-    gap: 8px;
+    gap: 7px;
   }
 
   .leverage-toggle {
-    flex: none;
-    width: 100%;
-    height: 44px;
+    flex: 0 0 112px;
+    padding: 3px;
+    gap: 3px;
   }
 
-  .lev-btn {
-    flex-direction: row;
-    gap: 6px;
+  .lev-mult {
+    font-size: 0.92rem;
+  }
+
+  .lev-label {
+    font-size: 0.62rem;
   }
 
   .action-btn {
-    height: 60px;
+    height: 54px;
+    gap: 2px;
   }
 
   .action-main {
-    font-size: 1.1rem;
+    font-size: 1.02rem;
+  }
+
+  .action-sub {
+    font-size: 0.72rem;
+  }
+
+  .shortcut-group {
+    display: none;
   }
 
   .shortcut-bar {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
+    justify-content: flex-end;
+    font-size: 0.72rem;
+  }
+
+  .trade-mini-stats {
+    font-size: 0.72rem;
+  }
+
+  /* Modals on mobile */
+  .start-box {
+    padding: 18px 16px;
+  }
+
+  .start-box h2 {
+    font-size: 1.35rem;
+  }
+
+  .char-select-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .char-card-svg {
+    width: 60px;
+    height: 60px;
+  }
+
+  .modal-card {
+    padding: 16px;
+  }
+
+  .review-chart-wrap {
+    height: 136px;
   }
 }

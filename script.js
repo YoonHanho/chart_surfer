@@ -557,6 +557,7 @@
     equityValue: document.getElementById('equityValue'),
     returnValue: document.getElementById('returnValue'),
     bestValue: document.getElementById('bestValue'),
+    restartHudBtn: document.getElementById('restartHudBtn'),
     muteBtn: document.getElementById('muteBtn'),
     muteIcon: document.getElementById('muteIcon'),
     muteText: document.getElementById('muteText'),
@@ -704,8 +705,11 @@
   }
 
   function getVisibleSlotCount() {
-    const plotWidth = Math.max(200, state.canvasWidth - 92);
-    return Math.max(26, Math.min(56, Math.floor(plotWidth / 15)));
+    const isCompact = state.canvasWidth < 520;
+    const axisW = isCompact ? 66 : 88;
+    const plotWidth = Math.max(150, state.canvasWidth - axisW);
+    const pxPerSlot = isCompact ? 11.5 : 15;
+    return Math.max(20, Math.min(56, Math.floor(plotWidth / pxPerSlot)));
   }
 
   function getVisiblePriceBounds() {
@@ -1261,9 +1265,10 @@
   /* ==================== CANVAS RENDERING ==================== */
   function resizeCanvas() {
     const rect = el.chartStage.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
     const dpr = window.devicePixelRatio || 1;
-    state.canvasWidth = Math.max(300, rect.width);
-    state.canvasHeight = Math.max(200, rect.height);
+    state.canvasWidth = rect.width;
+    state.canvasHeight = rect.height;
     el.canvas.width = Math.floor(state.canvasWidth * dpr);
     el.canvas.height = Math.floor(state.canvasHeight * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1287,11 +1292,12 @@
   function renderChart(dt) {
     const W = state.canvasWidth;
     const H = state.canvasHeight;
-    const axisW = 88;
-    const padTop = 22;
-    const padBottom = 26;
-    const plotW = W - axisW;
-    const plotH = H - padTop - padBottom;
+    const isCompact = W < 520;
+    const axisW = isCompact ? 66 : 88;
+    const padTop = isCompact ? 16 : 22;
+    const padBottom = isCompact ? 16 : 26;
+    const plotW = Math.max(80, W - axisW);
+    const plotH = Math.max(80, H - padTop - padBottom);
 
     // Smoothly interpolate price viewport
     const { minP, maxP } = getVisiblePriceBounds();
@@ -1307,10 +1313,10 @@
     ctx.fillRect(0, 0, W, H);
 
     // Grid lines (horizontal)
-    const gridRows = 5;
+    const gridRows = isCompact ? 4 : 5;
     ctx.strokeStyle = COLORS.grid;
     ctx.lineWidth = 1;
-    ctx.font = '600 11px "JetBrains Mono", Consolas, monospace';
+    ctx.font = `600 ${isCompact ? 9.5 : 11}px "JetBrains Mono", Consolas, monospace`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
 
@@ -1324,15 +1330,15 @@
       ctx.stroke();
 
       ctx.fillStyle = COLORS.gridText;
-      ctx.fillText(Math.round(priceVal).toLocaleString('ko-KR'), plotW + 10, y);
+      ctx.fillText(Math.round(priceVal).toLocaleString('ko-KR'), plotW + (isCompact ? 6 : 10), y);
     }
 
     // Candle geometry & smooth horizontal scroll
     const slots = getVisibleSlotCount();
     const stepX = plotW / slots;
-    const bodyW = Math.max(4, Math.min(13, stepX * 0.62));
+    const bodyW = Math.max(3.5, Math.min(13, stepX * 0.62));
     const scrollProgress = state.phase === 'PLAYING' ? state.candleTimer / CANDLE_INTERVAL : 0;
-    const rightAnchorX = plotW - stepX * 1.6;
+    const rightAnchorX = plotW - stepX * (isCompact ? 1.15 : 1.6);
 
     const totalCandles = state.candles.length;
     const idToX = new Map();
@@ -1536,12 +1542,12 @@
     // Entry Price Tag on Right Axis (if holding)
     if (state.position) {
       const entryY = Math.max(padTop, Math.min(H - padBottom, priceToY(state.position.entryPrice)));
-      drawRoundedRect(plotW + 4, entryY - 10, axisW - 8, 20, 4);
+      drawRoundedRect(plotW + 3, entryY - 9, axisW - 6, 18, 4);
       ctx.fillStyle = COLORS.gold;
       ctx.fill();
 
       ctx.fillStyle = '#0D1117';
-      ctx.font = '800 11px "JetBrains Mono", Consolas, monospace';
+      ctx.font = `800 ${isCompact ? 9.5 : 11}px "JetBrains Mono", Consolas, monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(Math.round(state.position.entryPrice).toLocaleString('ko-KR'), plotW + axisW / 2, entryY + 0.5);
@@ -1549,12 +1555,12 @@
 
     // Real-time Current Price Label Pill on Right Axis
     const clampedCurrY = Math.max(padTop, Math.min(H - padBottom, currY));
-    drawRoundedRect(plotW + 4, clampedCurrY - 12, axisW - 8, 24, 5);
+    drawRoundedRect(plotW + 3, clampedCurrY - 11, axisW - 6, 22, 5);
     ctx.fillStyle = liveColor;
     ctx.fill();
 
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 11.5px "JetBrains Mono", Consolas, monospace';
+    ctx.font = `800 ${isCompact ? 10 : 11.5}px "JetBrains Mono", Consolas, monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(Math.round(state.currentPrice).toLocaleString('ko-KR'), plotW + axisW / 2, clampedCurrY + 0.5);
@@ -1808,6 +1814,11 @@
   el.muteBtn.addEventListener('click', () => {
     el.muteBtn.blur();
     handleMuteToggle();
+  });
+
+  el.restartHudBtn.addEventListener('click', () => {
+    el.restartHudBtn.blur();
+    startGame();
   });
 
   window.addEventListener('keydown', (e) => {
