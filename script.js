@@ -605,6 +605,7 @@
     reviewChartCanvas: document.getElementById('reviewChartCanvas'),
     shareResultBtn: document.getElementById('shareResultBtn'),
     shareBtnText: document.getElementById('shareBtnText'),
+    saveImageBtn: document.getElementById('saveImageBtn'),
     shareToast: document.getElementById('shareToast'),
     changeCharBtn: document.getElementById('changeCharBtn'),
     retryBtn: document.getElementById('retryBtn'),
@@ -1990,7 +1991,7 @@
     c.fillText('🎮 나도 도전하기  ·  https://yoonhanho.github.io/chart_surfer/', W / 2, cardY + cardH - 26);
 
     return new Promise((resolve) => {
-      off.toBlob((blob) => resolve(blob), 'image/png', 1.0);
+      off.toBlob((blob) => resolve(blob), 'image/jpeg', 0.92);
     });
   }
 
@@ -2003,6 +2004,37 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  function buildShareText(rep) {
+    const shareUrl = 'https://yoonhanho.github.io/chart_surfer/';
+    return (
+      `📈 60초 차트 서퍼 결과!\n` +
+      `[${rep.charName}] ${rep.tier.name}\n` +
+      `최종 자산: ${formatKRW(rep.finalEquity)} (${formatPercent(rep.totalReturn)})\n` +
+      `매매 ${rep.tradeCount}회 · 승률 ${rep.winRate.toFixed(1)}%\n` +
+      `${shareUrl}`
+    );
+  }
+
+  async function handleSaveImage() {
+    const rep = state.lastReport;
+    if (!rep) return;
+
+    el.saveImageBtn.disabled = true;
+    try {
+      const blob = await generateResultShareBlob();
+      if (!blob) {
+        showShareToast('이미지를 생성하지 못했습니다. 다시 시도해 주세요.');
+        return;
+      }
+      downloadBlob(blob, 'chart_surfer_result.jpg');
+      showShareToast('결과 이미지(JPG)를 저장했습니다! 갤러리에서 카카오톡·SNS로 공유해 보세요.');
+    } catch (_) {
+      showShareToast('이미지 저장 중 오류가 발생했습니다.');
+    } finally {
+      el.saveImageBtn.disabled = false;
+    }
   }
 
   async function handleShareResult() {
@@ -2019,29 +2051,22 @@
         return;
       }
 
-      const shareUrl = 'https://yoonhanho.github.io/chart_surfer/';
-      const shareText =
-        `📈 60초 차트 서퍼 결과!\n` +
-        `[${rep.charName}] ${rep.tier.name}\n` +
-        `최종 자산: ${formatKRW(rep.finalEquity)} (${formatPercent(rep.totalReturn)})\n` +
-        `매매 ${rep.tradeCount}회 · 승률 ${rep.winRate.toFixed(1)}%\n` +
-        `${shareUrl}`;
+      const shareText = buildShareText(rep);
+      const file = new File([blob], 'chart_surfer_result.jpg', {
+        type: 'image/jpeg',
+        lastModified: Date.now(),
+      });
 
-      const file = new File([blob], '60s-chart-surfer-result.png', { type: 'image/png' });
-
-      // 1. Mobile & browsers supporting Web Share API with image files (KakaoTalk, Instagram, etc.)
+      // 카카오톡(Android/iOS) 호환성: text/title을 함께 넘기면 MIME 타입이 */*로 변경되어
+      // '지원하지 않는 파일 형식입니다' 오류가 발생하므로 순수 image/jpeg 파일만 전달합니다.
       if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          title: '60초 차트 서퍼 결과',
-          text: shareText,
-          files: [file],
-        });
+        await navigator.share({ files: [file] });
         showShareToast('공유가 완료되었습니다!');
         return;
       }
 
-      // 2. Fallback: Download captured PNG + copy share text to clipboard
-      downloadBlob(blob, '60s-chart-surfer-result.png');
+      // Fallback: JPG 이미지 자동 저장 + 텍스트 클립보드 복사
+      downloadBlob(blob, 'chart_surfer_result.jpg');
       let copied = false;
       if (navigator.clipboard && navigator.clipboard.writeText) {
         try {
@@ -2054,18 +2079,17 @@
 
       showShareToast(
         copied
-          ? '결과 캡처 이미지를 저장하고 텍스트를 복사했어요! 카카오톡·SNS에 바로 올려 공유하세요.'
-          : '결과 캡처 이미지를 저장했어요! 카카오톡·SNS에 이미지를 올려 공유하세요.'
+          ? '결과 이미지(JPG)를 저장하고 텍스트를 복사했어요! 카카오톡·SNS에 올려 공유하세요.'
+          : '결과 이미지(JPG)를 저장했어요! 카카오톡·SNS에 이미지를 올려 공유하세요.'
       );
     } catch (err) {
       if (err && err.name === 'AbortError') {
-        // 사용자가 공유 시트를 취소함
         return;
       }
-      showShareToast('공유 중 오류가 발생했습니다. 다시 시도해 주세요.');
+      showShareToast('공유 중 오류가 발생했습니다. 옆의 [저장] 버튼으로 이미지를 저장해 공유해 보세요.');
     } finally {
       el.shareResultBtn.disabled = false;
-      el.shareBtnText.textContent = '결과 이미지 공유 (카톡·SNS)';
+      el.shareBtnText.textContent = '카톡·SNS 이미지 공유';
     }
   }
 
@@ -2149,6 +2173,11 @@
   el.shareResultBtn.addEventListener('click', () => {
     el.shareResultBtn.blur();
     handleShareResult();
+  });
+
+  el.saveImageBtn.addEventListener('click', () => {
+    el.saveImageBtn.blur();
+    handleSaveImage();
   });
 
   el.muteBtn.addEventListener('click', () => {

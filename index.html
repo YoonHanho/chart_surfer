@@ -211,10 +211,16 @@
       </div>
 
       <div class="modal-share-row">
-        <button type="button" class="share-btn" id="shareResultBtn">
-          <span class="share-icon">📤</span>
-          <span id="shareBtnText">결과 이미지 공유 (카톡·SNS)</span>
-        </button>
+        <div class="modal-share-actions">
+          <button type="button" class="share-btn" id="shareResultBtn">
+            <span class="share-icon">📤</span>
+            <span id="shareBtnText">카톡·SNS 이미지 공유</span>
+          </button>
+          <button type="button" class="save-img-btn" id="saveImageBtn" title="결과 이미지 저장">
+            <span>💾</span>
+            <span>저장</span>
+          </button>
+        </div>
         <div class="share-toast hidden" id="shareToast" role="status" aria-live="polite"></div>
       </div>
 
