@@ -603,6 +603,9 @@
     resTradeCount: document.getElementById('resTradeCount'),
     resWinRate: document.getElementById('resWinRate'),
     reviewChartCanvas: document.getElementById('reviewChartCanvas'),
+    shareResultBtn: document.getElementById('shareResultBtn'),
+    shareBtnText: document.getElementById('shareBtnText'),
+    shareToast: document.getElementById('shareToast'),
     changeCharBtn: document.getElementById('changeCharBtn'),
     retryBtn: document.getElementById('retryBtn'),
   };
@@ -648,6 +651,7 @@
     canvasWidth: 800,
     canvasHeight: 400,
     lastFrameTime: 0,
+    lastReport: null,
   };
 
   /* ==================== MARKET SIMULATION ==================== */
@@ -1102,6 +1106,7 @@
     el.liveDot.classList.remove('active');
     el.timerCard.classList.remove('urgent');
     el.resultModal.classList.add('hidden');
+    el.shareToast.classList.add('hidden');
     el.charCam.classList.add('hidden');
     el.startOverlay.classList.remove('hidden');
     clearNewsBanner('실시간 시세 대기 중 · Space 또는 하단 버튼을 눌러 60초 트레이딩을 시작하세요.');
@@ -1131,6 +1136,7 @@
     el.liveDot.classList.add('active');
     el.timerCard.classList.remove('urgent');
     el.resultModal.classList.add('hidden');
+    el.shareToast.classList.add('hidden');
     el.startOverlay.classList.add('hidden');
     el.charCam.classList.remove('hidden');
     syncCharacterCam('neutral', '관망 중', null, 0);
@@ -1166,9 +1172,22 @@
     }
 
     const tier = INVESTOR_TIERS.find((t) => totalReturn >= t.minReturn) || INVESTOR_TIERS[INVESTOR_TIERS.length - 1];
-
+    const ch = getSelectedCharacter();
     const finalMood = totalReturn >= 0 ? 'happy' : 'sad';
-    el.modalCharAvatar.innerHTML = renderCharacterSVG(state.selectedCharId, finalMood);
+
+    state.lastReport = {
+      finalEquity,
+      totalReturn,
+      tradeCount: state.tradeCount,
+      winRate,
+      tier,
+      isNewRecord,
+      charId: ch.id,
+      charName: ch.name,
+      finalMood,
+    };
+
+    el.modalCharAvatar.innerHTML = renderCharacterSVG(ch.id, finalMood);
     el.tierBadge.textContent = tier.name;
     el.tierComment.textContent = tier.comment;
     el.newRecordBadge.classList.toggle('hidden', !isNewRecord);
@@ -1238,27 +1257,40 @@
       el.positionChip.classList.add('hidden');
     }
 
-    // Action Button
+    // Action Button (compact labels on mobile so text never overflows)
+    const isMobileUI = window.innerWidth <= 540;
     if (state.phase === 'READY') {
       el.actionBtn.className = 'action-btn state-ready';
-      el.actionMainText.textContent = '게임 시작 (START)';
-      el.actionSubText.textContent = `Space 키로 시작 · 현재 ${state.leverage === 2 ? '2배 레버리지' : '1배 현물'} 모드`;
+      el.actionMainText.textContent = isMobileUI ? '게임 시작' : '게임 시작 (START)';
+      el.actionSubText.textContent = isMobileUI
+        ? `터치하여 시작 · ${state.leverage === 2 ? '2x 레버리지' : '1x 현물'}`
+        : `Space 키로 시작 · 현재 ${state.leverage === 2 ? '2배 레버리지' : '1배 현물'} 모드`;
     } else if (state.phase === 'ENDED') {
       el.actionBtn.className = 'action-btn state-ended';
-      el.actionMainText.textContent = '장 마감 (CLOSED)';
-      el.actionSubText.textContent = 'R 키를 눌러 새 게임 시작';
+      el.actionMainText.textContent = '장 마감';
+      el.actionSubText.textContent = isMobileUI ? '다시 도전하기' : 'R 키를 눌러 새 게임 시작';
     } else if (!state.position) {
       el.actionBtn.className = 'action-btn state-buy';
-      el.actionMainText.textContent =
-        state.leverage === 2 ? '전액 매수 (BUY · 2x 레버리지)' : '전액 매수 (BUY · 1x 현물)';
-      el.actionSubText.textContent = `현재가 ${formatKRW(state.currentPrice)} · 주문가능 ${formatKRW(state.cash)}`;
+      if (isMobileUI) {
+        el.actionMainText.textContent = state.leverage === 2 ? '전액 매수 (2x)' : '전액 매수 (1x)';
+        el.actionSubText.textContent = `${formatKRW(state.currentPrice)} · ${formatKRW(state.cash)}`;
+      } else {
+        el.actionMainText.textContent =
+          state.leverage === 2 ? '전액 매수 (BUY · 2x 레버리지)' : '전액 매수 (BUY · 1x 현물)';
+        el.actionSubText.textContent = `현재가 ${formatKRW(state.currentPrice)} · 주문가능 ${formatKRW(state.cash)}`;
+      }
     } else {
       const uPct = getUnrealizedPct();
       const uKrw = getUnrealizedKRW();
-      const levTag = state.position.leverage === 2 ? ' · 2x' : '';
+      const levTag = state.position.leverage === 2 ? ' (2x)' : '';
       el.actionBtn.className = `action-btn state-sell${uPct >= 0 ? ' in-profit' : ''}`;
-      el.actionMainText.textContent = `전액 매도 (SELL${levTag})`;
-      el.actionSubText.textContent = `평가수익률 ${formatPercent(uPct)} (${formatSignedKRW(uKrw)})`;
+      if (isMobileUI) {
+        el.actionMainText.textContent = `전액 매도${levTag}`;
+        el.actionSubText.textContent = `${formatPercent(uPct)} (${formatSignedKRW(uKrw)})`;
+      } else {
+        el.actionMainText.textContent = `전액 매도 (SELL${state.position.leverage === 2 ? ' · 2x' : ''})`;
+        el.actionSubText.textContent = `평가수익률 ${formatPercent(uPct)} (${formatSignedKRW(uKrw)})`;
+      }
     }
   }
 
@@ -1734,6 +1766,309 @@
     }
   }
 
+  /* ==================== RESULT CAPTURE & SNS SHARE ==================== */
+  function loadSvgAsImage(svgMarkup) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      const encoded = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkup)}`;
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = encoded;
+    });
+  }
+
+  function roundRectPath(c, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + rad, y);
+    c.lineTo(x + w - rad, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + rad);
+    c.lineTo(x + w, y + h - rad);
+    c.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    c.lineTo(x + rad, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - rad);
+    c.lineTo(x, y + rad);
+    c.quadraticCurveTo(x, y, x + rad, y);
+    c.closePath();
+  }
+
+  function showShareToast(msg) {
+    el.shareToast.textContent = msg;
+    el.shareToast.classList.remove('hidden');
+  }
+
+  async function generateResultShareBlob() {
+    const rep = state.lastReport;
+    if (!rep) return null;
+
+    // Ensure review mini chart is up-to-date
+    renderReviewChart();
+
+    const W = 720;
+    const H = 960;
+    const scale = 2;
+    const off = document.createElement('canvas');
+    off.width = W * scale;
+    off.height = H * scale;
+    const c = off.getContext('2d');
+    c.scale(scale, scale);
+
+    // Outer background
+    c.fillStyle = '#0D1117';
+    c.fillRect(0, 0, W, H);
+
+    // Main Card Container
+    const cardX = 28;
+    const cardY = 28;
+    const cardW = W - 56;
+    const cardH = H - 56;
+
+    roundRectPath(c, cardX, cardY, cardW, cardH, 22);
+    c.fillStyle = '#161B22';
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = '#3D4550';
+    c.stroke();
+
+    // Top Gold Accent Strip
+    c.save();
+    roundRectPath(c, cardX, cardY, cardW, cardH, 22);
+    c.clip();
+    c.fillStyle = '#F0B90B';
+    c.fillRect(cardX, cardY, cardW, 6);
+    c.restore();
+
+    // Header Row
+    c.font = '800 18px "Pretendard", -apple-system, sans-serif';
+    c.fillStyle = '#E6EDF3';
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillText('📈 60초 차트 서퍼', cardX + 28, cardY + 42);
+
+    c.font = '700 13px "JetBrains Mono", Consolas, monospace';
+    c.fillStyle = '#8B949E';
+    c.fillText('60s TRADING REPORT', cardX + 28, cardY + 66);
+
+    if (rep.isNewRecord) {
+      roundRectPath(c, cardX + cardW - 168, cardY + 30, 140, 32, 16);
+      c.fillStyle = '#F0B90B';
+      c.fill();
+      c.font = '800 13px "JetBrains Mono", Consolas, monospace';
+      c.fillStyle = '#0D1117';
+      c.textAlign = 'center';
+      c.fillText('🏆 NEW RECORD', cardX + cardW - 98, cardY + 46);
+    }
+
+    // Tier & Character Section Box
+    const tierX = cardX + 28;
+    const tierY = cardY + 92;
+    const tierW = cardW - 56;
+    const tierH = 268;
+    roundRectPath(c, tierX, tierY, tierW, tierH, 16);
+    c.fillStyle = '#0D1117';
+    c.fill();
+    c.lineWidth = 1.5;
+    c.strokeStyle = '#30363D';
+    c.stroke();
+
+    // Draw Webtoon Character Avatar
+    const avatarSize = 112;
+    const avatarX = W / 2 - avatarSize / 2;
+    const avatarY = tierY + 22;
+    const svgImg = await loadSvgAsImage(renderCharacterSVG(rep.charId, rep.finalMood));
+
+    c.save();
+    roundRectPath(c, avatarX, avatarY, avatarSize, avatarSize, 18);
+    c.clip();
+    if (svgImg) {
+      c.drawImage(svgImg, avatarX, avatarY, avatarSize, avatarSize);
+    }
+    c.restore();
+
+    roundRectPath(c, avatarX, avatarY, avatarSize, avatarSize, 18);
+    c.lineWidth = 3;
+    c.strokeStyle = rep.totalReturn >= 0 ? '#F0B90B' : '#3B82F6';
+    c.stroke();
+
+    // Character Name + Tier Name + Comment
+    c.textAlign = 'center';
+    c.font = '700 14px "Pretendard", -apple-system, sans-serif';
+    c.fillStyle = '#8B949E';
+    c.fillText(`트레이더 · ${rep.charName}`, W / 2, avatarY + avatarSize + 24);
+
+    c.font = '800 28px "Pretendard", -apple-system, sans-serif';
+    c.fillStyle = '#F0B90B';
+    c.fillText(rep.tier.name, W / 2, avatarY + avatarSize + 60);
+
+    c.font = '600 16px "Pretendard", -apple-system, sans-serif';
+    c.fillStyle = '#E6EDF3';
+    c.fillText(rep.tier.comment, W / 2, avatarY + avatarSize + 96);
+
+    // 2x2 Stats Grid
+    const gridY = tierY + tierH + 18;
+    const gap = 14;
+    const boxW = (tierW - gap) / 2;
+    const boxH = 88;
+
+    const stats = [
+      { label: '최종 평가자산', value: formatKRW(rep.finalEquity), color: '#E6EDF3' },
+      {
+        label: '총 수익률',
+        value: formatPercent(rep.totalReturn),
+        color: rep.totalReturn > 0 ? '#FF4D4F' : rep.totalReturn < 0 ? '#3B82F6' : '#E6EDF3',
+      },
+      { label: '총 매매 횟수', value: `${rep.tradeCount}회`, color: '#E6EDF3' },
+      { label: '승률', value: `${rep.winRate.toFixed(1)}%`, color: '#E6EDF3' },
+    ];
+
+    stats.forEach((st, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const bx = tierX + col * (boxW + gap);
+      const by = gridY + row * (boxH + gap);
+
+      roundRectPath(c, bx, by, boxW, boxH, 12);
+      c.fillStyle = '#0D1117';
+      c.fill();
+      c.lineWidth = 1.5;
+      c.strokeStyle = '#30363D';
+      c.stroke();
+
+      c.textAlign = 'left';
+      c.font = '600 14px "Pretendard", -apple-system, sans-serif';
+      c.fillStyle = '#8B949E';
+      c.fillText(st.label, bx + 18, by + 28);
+
+      c.font = '800 24px "JetBrains Mono", Consolas, monospace';
+      c.fillStyle = st.color;
+      c.fillText(st.value, bx + 18, by + 60);
+    });
+
+    // 60s Trade Review Mini Chart Box
+    const revY = gridY + (boxH + gap) * 2 + 4;
+    const revH = 248;
+    roundRectPath(c, tierX, revY, tierW, revH, 14);
+    c.fillStyle = '#0D1117';
+    c.fill();
+    c.lineWidth = 1.5;
+    c.strokeStyle = '#30363D';
+    c.stroke();
+
+    c.textAlign = 'left';
+    c.font = '800 15px "Pretendard", -apple-system, sans-serif';
+    c.fillStyle = '#E6EDF3';
+    c.fillText('60초 매매 복기 차트', tierX + 16, revY + 24);
+
+    // Legend on right
+    c.textAlign = 'right';
+    c.font = '600 12px "Pretendard", -apple-system, sans-serif';
+    c.fillStyle = '#8B949E';
+    c.fillText('● 매수(B)   ● 익절(S)   ● 손절(S)', tierX + tierW - 16, revY + 24);
+
+    // Copy reviewChartCanvas into share card
+    const chartBoxX = tierX + 14;
+    const chartBoxY = revY + 42;
+    const chartBoxW = tierW - 28;
+    const chartBoxH = revH - 56;
+    if (el.reviewChartCanvas.width > 0 && el.reviewChartCanvas.height > 0) {
+      c.save();
+      roundRectPath(c, chartBoxX, chartBoxY, chartBoxW, chartBoxH, 8);
+      c.clip();
+      c.drawImage(el.reviewChartCanvas, chartBoxX, chartBoxY, chartBoxW, chartBoxH);
+      c.restore();
+
+      roundRectPath(c, chartBoxX, chartBoxY, chartBoxW, chartBoxH, 8);
+      c.lineWidth = 1;
+      c.strokeStyle = '#30363D';
+      c.stroke();
+    }
+
+    // Footer URL
+    c.textAlign = 'center';
+    c.font = '700 14px "JetBrains Mono", Consolas, monospace';
+    c.fillStyle = '#8B949E';
+    c.fillText('🎮 나도 도전하기  ·  https://yoonhanho.github.io/chart_surfer/', W / 2, cardY + cardH - 26);
+
+    return new Promise((resolve) => {
+      off.toBlob((blob) => resolve(blob), 'image/png', 1.0);
+    });
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  async function handleShareResult() {
+    const rep = state.lastReport;
+    if (!rep) return;
+
+    el.shareResultBtn.disabled = true;
+    el.shareBtnText.textContent = '결과 이미지 생성 중...';
+
+    try {
+      const blob = await generateResultShareBlob();
+      if (!blob) {
+        showShareToast('이미지를 생성하지 못했습니다. 다시 시도해 주세요.');
+        return;
+      }
+
+      const shareUrl = 'https://yoonhanho.github.io/chart_surfer/';
+      const shareText =
+        `📈 60초 차트 서퍼 결과!\n` +
+        `[${rep.charName}] ${rep.tier.name}\n` +
+        `최종 자산: ${formatKRW(rep.finalEquity)} (${formatPercent(rep.totalReturn)})\n` +
+        `매매 ${rep.tradeCount}회 · 승률 ${rep.winRate.toFixed(1)}%\n` +
+        `${shareUrl}`;
+
+      const file = new File([blob], '60s-chart-surfer-result.png', { type: 'image/png' });
+
+      // 1. Mobile & browsers supporting Web Share API with image files (KakaoTalk, Instagram, etc.)
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          title: '60초 차트 서퍼 결과',
+          text: shareText,
+          files: [file],
+        });
+        showShareToast('공유가 완료되었습니다!');
+        return;
+      }
+
+      // 2. Fallback: Download captured PNG + copy share text to clipboard
+      downloadBlob(blob, '60s-chart-surfer-result.png');
+      let copied = false;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(shareText);
+          copied = true;
+        } catch (_) {
+          // ignore clipboard permission error
+        }
+      }
+
+      showShareToast(
+        copied
+          ? '결과 캡처 이미지를 저장하고 텍스트를 복사했어요! 카카오톡·SNS에 바로 올려 공유하세요.'
+          : '결과 캡처 이미지를 저장했어요! 카카오톡·SNS에 이미지를 올려 공유하세요.'
+      );
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        // 사용자가 공유 시트를 취소함
+        return;
+      }
+      showShareToast('공유 중 오류가 발생했습니다. 다시 시도해 주세요.');
+    } finally {
+      el.shareResultBtn.disabled = false;
+      el.shareBtnText.textContent = '결과 이미지 공유 (카톡·SNS)';
+    }
+  }
+
   /* ==================== MAIN LOOP ==================== */
   function loop(timestamp) {
     if (!state.lastFrameTime) {
@@ -1811,6 +2146,11 @@
     resetToReady();
   });
 
+  el.shareResultBtn.addEventListener('click', () => {
+    el.shareResultBtn.blur();
+    handleShareResult();
+  });
+
   el.muteBtn.addEventListener('click', () => {
     el.muteBtn.blur();
     handleMuteToggle();
@@ -1853,6 +2193,7 @@
 
   window.addEventListener('resize', () => {
     resizeCanvas();
+    updateHUD();
     if (state.phase === 'ENDED') {
       renderReviewChart();
     }
